@@ -74,31 +74,53 @@ ini_set('display_errors', 1);
     
     </div>
 
-<div class="middle-page"   > 
-  <div class="big-title">
-    <p>
-      <span style="color: green;">Shop Sustainably,</span><br>
-      <span style="color: blue;">Student-to-Student</span>
+<section class="hero">
+  <div class="hero-inner">
+    <span class="hero-badge">&#127793; The campus marketplace for students</span>
+    <h1 class="big-title">
+      <span class="title-line">Shop Sustainably,</span>
+      <span class="title-accent">Student-to-Student</span>
+    </h1>
+    <p class="hero-sub">
+      Buy, sell and swap pre-loved kitchenware, clothes and more with students near you.
+      Save money, cut waste, and give good things a second life.
     </p>
+    <div class="hero-actions">
+      <a href="#categories" class="btn-eco btn-eco-solid">Browse items</a>
+      <button type="button" class="btn-eco btn-eco-outline"
+              onclick="document.getElementById('add-item-trigger').click()">Sell or swap an item</button>
+    </div>
+    <ul class="hero-points">
+      <li><i class="bi bi-cash-coin"></i> Student-friendly prices</li>
+      <li><i class="bi bi-arrow-repeat"></i> Swap without spending</li>
+      <li><i class="bi bi-recycle"></i> Less waste on campus</li>
+    </ul>
   </div>
-</div>
+</section>
 
 
-<div class="middle2-page">
-  <a href="kitchen.php" style="text-decoration: none; color: inherit;">
-    <div class="image-card">
+<section class="categories" id="categories">
+  <h2 class="section-title">Shop by category</h2>
+  <p class="section-sub">Pick a category to see what students are offering.</p>
+  <div class="category-grid">
+    <a href="kitchen.php" class="image-card">
       <img src="../images/sink-pic.jpeg" alt="Kitchen">
-      <div class="label">Kitchen</div>
-    </div>
-  </a>
-
-  <a href="clothes.php" style="text-decoration: none; color: inherit;">
-    <div class="image-card">
+      <div class="label"><span>Kitchen</span><i class="bi bi-arrow-right"></i></div>
+    </a>
+    <a href="clothes.php" class="image-card">
       <img src="../images/clothes.jpeg" alt="Clothes">
-      <div class="label">Clothes</div>
-    </div>
-  </a>
-</div>
+      <div class="label"><span>Clothes</span><i class="bi bi-arrow-right"></i></div>
+    </a>
+    <a href="others.php" class="image-card">
+      <img src="../images/sports.jpeg" alt="Others">
+      <div class="label"><span>Others</span><i class="bi bi-arrow-right"></i></div>
+    </a>
+    <a href="swap.php" class="image-card swap-card">
+      <i class="bi bi-arrow-left-right swap-icon"></i>
+      <div class="label"><span>Swap offers</span><i class="bi bi-arrow-right"></i></div>
+    </a>
+  </div>
+</section>
 
 
 
