@@ -42,6 +42,8 @@ const SAME_MEANING: string[][] = [
 ];
 const CANONICAL = new Map(SAME_MEANING.flatMap((group) => group.map((word) => [word, group[0]!] as const)));
 
+const MAX_CATEGORY_NOTES = 10;
+
 const IGNORED = new Set([
   'a', 'an', 'the', 'any', 'some', 'my', 'for', 'with', 'of', 'in', 'to', 'good', 'nice', 'new', 'used', 'old',
   'second', 'hand', 'preferably', 'something', 'like', 'similar', 'working', 'condition',
@@ -105,15 +107,13 @@ export async function findSwapMatches(listingId: string) {
           id: true, title: true, categoryId: true, wantedCategoryId: true, wantedItem: true,
           sellerId: true, seller: { select: { name: true } },
         },
+        orderBy: { createdAt: 'asc' },
       })
     : [];
-  const found = others
-    .flatMap((other) => {
-      const level = matchLevel(mine, other);
-      return level ? [{ other, level }] : [];
-    })
-    // Exact matches are announced last, so they are the ones left on screen when there are many.
-    .sort((a, b) => Number(a.level === 'ITEM') - Number(b.level === 'ITEM'));
+  const found = others.flatMap((other) => {
+    const level = matchLevel(mine, other);
+    return level ? [{ other, level }] : [];
+  });
   const latencyMs = Math.round(performance.now() - startedAt);
 
   const foundIds = found.map((match) => match.other.id);
@@ -136,9 +136,15 @@ export async function findSwapMatches(listingId: string) {
   });
   const isNew = new Set(created.flatMap((row) => [row.listingAId, row.listingBId]));
 
-  const notes: Note[] = found
-    .filter(({ other }) => isNew.has(other.id))
-    .flatMap(({ other, level }) => {
+  // Exact matches are all announced, and come last so that they stay on screen. A popular category
+  // could match hundreds of listings, so only the newest of those are announced. Every match is
+  // still listed on the Swap matches page.
+  const fresh = found.filter(({ other }) => isNew.has(other.id));
+  const announced = [
+    ...fresh.filter(({ level }) => level === 'CATEGORY').slice(-MAX_CATEGORY_NOTES),
+    ...fresh.filter(({ level }) => level === 'ITEM'),
+  ];
+  const notes: Note[] = announced.flatMap(({ other, level }) => {
       const title = level === 'ITEM' ? 'Swap match found!' : 'Possible swap match';
       return [
         {

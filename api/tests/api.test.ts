@@ -201,6 +201,17 @@ describe('Smart Swap Matcher', () => {
     expect(await db.swapMatch.count()).toBe(0);
   });
 
+  it('always announces exact matches but not every category match', async () => {
+    const ali = await login('Ali');
+    const siti = await login('Siti');
+    await post(siti.agent, swap('Electric Kettle', 'rice cooker'));
+    for (let i = 0; i < 12; i++) await post(siti.agent, swap(`Mug ${i}`, 'spoon'));
+    expect((await post(ali.agent, swap('Rice Cooker', 'kettle'))).matches).toBe(13);
+    const received = await notes(ali.id, 'MATCH');
+    expect(received).toHaveLength(11);
+    expect(received.filter((note) => note.title === 'Swap match found!')).toHaveLength(1);
+  });
+
   it('stores a match once when both publish at the same moment', async () => {
     const ali = await login('Ali');
     const siti = await login('Siti');
