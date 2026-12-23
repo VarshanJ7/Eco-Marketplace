@@ -1,0 +1,308 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum TokenPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum ListingType {
+  SELL
+  SWAP
+  BOTH
+}
+
+enum ListingStatus {
+  ACTIVE
+  SOLD
+  SWAPPED
+  REMOVED
+}
+
+enum Condition {
+  LIKE_NEW
+  GOOD
+  FAIR
+}
+
+enum OfferKind {
+  PRICE
+  SWAP
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  CANCELLED
+  COMPLETED
+  CLOSED
+}
+
+enum MatchLevel {
+  ITEM
+  CATEGORY
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String
+  passwordHash    String
+  role            Role      @default(STUDENT)
+  faculty         String?
+  bio             String?
+  emailVerifiedAt DateTime?
+  suspendedAt     DateTime?
+  /// Raised when the password changes, which signs out every old login.
+  tokenVersion    Int       @default(0)
+  createdAt       DateTime  @default(now())
+
+  emailTokens         EmailToken[]
+  listings            Listing[]
+  offers              Offer[]
+  sales               Transaction[]  @relation("seller")
+  purchases           Transaction[]  @relation("buyer")
+  reviewsWritten      Review[]       @relation("reviewer")
+  reviewsReceived     Review[]       @relation("reviewee")
+  buyerConversations  Conversation[] @relation("buyer")
+  sellerConversations Conversation[] @relation("seller")
+  messages            Message[]
+  notifications       Notification[]
+  aiGenerations       AiGeneration[]
+  reports             Report[]
+  activity            ActivityLog[]
+}
+
+model EmailToken {
+  id        String       @id @default(cuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   TokenPurpose
+  /// Only a hash is stored, so a leaked database cannot be used to verify or reset accounts.
+  tokenHash String       @unique
+  expiresAt DateTime
+  createdAt DateTime     @default(now())
+
+  @@index([userId, purpose])
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  slug     String    @unique
+  icon     String    @default("📦")
+  sort     Int       @default(0)
+  listings Listing[] @relation("category")
+  wantedBy Listing[] @relation("wantedCategory")
+}
+
+model Listing {
+  id          String        @id @default(cuid())
+  sellerId    String
+  seller      User          @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  categoryId  String
+  category    Category      @relation("category", fields: [categoryId], references: [id])
+  condition   Condition
+  type        ListingType
+  status      ListingStatus @default(ACTIVE)
+  price       Decimal?      @db.Decimal(8, 2)
+  images      String[]
+
+  /// Swap preference: what the owner wants back.
+  wantedCategoryId String?
+  wantedCategory   Category? @relation("wantedCategory", fields: [wantedCategoryId], references: [id])
+  wantedItem       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  offers        Offer[]        @relation("listing")
+  offeredIn     Offer[]        @relation("offeredListing")
+  conversations Conversation[]
+  transactions  Transaction[]
+  matchesA      SwapMatch[]    @relation("listingA")
+  matchesB      SwapMatch[]    @relation("listingB")
+  aiGeneration  AiGeneration?
+  reports       Report[]
+
+  @@index([status, categoryId, createdAt])
+  @@index([status, type])
+  @@index([sellerId])
+}
+
+model Offer {
+  id               String       @id @default(cuid())
+  listingId        String
+  listing          Listing      @relation("listing", fields: [listingId], references: [id], onDelete: Cascade)
+  buyerId          String
+  buyer            User         @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  kind             OfferKind
+  amount           Decimal?     @db.Decimal(8, 2)
+  offeredListingId String?
+  offeredListing   Listing?     @relation("offeredListing", fields: [offeredListingId], references: [id], onDelete: Cascade)
+  message          String?
+  status           OfferStatus  @default(PENDING)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  transaction      Transaction?
+
+  @@index([listingId, status])
+  @@index([buyerId, status])
+  @@index([offeredListingId])
+}
+
+/// A finished deal, tied to the exact buyer and offer.
+model Transaction {
+  id          String    @id @default(cuid())
+  listingId   String
+  listing     Listing   @relation(fields: [listingId], references: [id])
+  offerId     String    @unique
+  offer       Offer     @relation(fields: [offerId], references: [id])
+  sellerId    String
+  seller      User      @relation("seller", fields: [sellerId], references: [id])
+  buyerId     String
+  buyer       User      @relation("buyer", fields: [buyerId], references: [id])
+  kind        OfferKind
+  amount      Decimal?  @db.Decimal(8, 2)
+  completedAt DateTime  @default(now())
+  reviews     Review[]
+
+  @@index([sellerId])
+  @@index([buyerId])
+}
+
+model Review {
+  id            String      @id @default(cuid())
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  reviewerId    String
+  reviewer      User        @relation("reviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
+  revieweeId    String
+  reviewee      User        @relation("reviewee", fields: [revieweeId], references: [id], onDelete: Cascade)
+  rating        Int
+  comment       String?
+  createdAt     DateTime    @default(now())
+
+  @@unique([transactionId, reviewerId])
+  @@index([revieweeId])
+}
+
+model Conversation {
+  id            String    @id @default(cuid())
+  listingId     String
+  listing       Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  buyerId       String
+  buyer         User      @relation("buyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  sellerId      String
+  seller        User      @relation("seller", fields: [sellerId], references: [id], onDelete: Cascade)
+  lastMessageAt DateTime  @default(now())
+  messages      Message[]
+
+  @@unique([listingId, buyerId])
+  @@index([buyerId])
+  @@index([sellerId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body           String
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+/// One row per pair of listings. listingAId is always the smaller id, so a pair is only stored once.
+model SwapMatch {
+  id         String     @id @default(cuid())
+  listingAId String
+  listingA   Listing    @relation("listingA", fields: [listingAId], references: [id], onDelete: Cascade)
+  listingBId String
+  listingB   Listing    @relation("listingB", fields: [listingBId], references: [id], onDelete: Cascade)
+  level      MatchLevel
+  /// Time from the listing being saved to the match being found, for the evaluation chapter.
+  latencyMs  Int
+  createdAt  DateTime   @default(now())
+
+  @@unique([listingAId, listingBId])
+  @@index([listingBId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String
+  link      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// What the AI suggested, kept next to what the seller finally published.
+model AiGeneration {
+  id                   String   @id @default(cuid())
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listingId            String?  @unique
+  listing              Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  model                String
+  suggestedTitle       String
+  suggestedDescription String
+  suggestedCategory    String
+  latencyMs            Int
+  createdAt            DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Report {
+  id         String       @id @default(cuid())
+  listingId  String
+  listing    Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reporterId String
+  reporter   User         @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     String
+  status     ReportStatus @default(OPEN)
+  createdAt  DateTime     @default(now())
+
+  @@unique([listingId, reporterId])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
